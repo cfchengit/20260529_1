@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>iCal 行事曆系統</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.21/vue.global.prod.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ════ 設計主題：乾淨學術風 ════ */
+:root{
+  --bg:#f7f8fc; --surface:#fff; --border:#e2e8f0;
+  --tx:#1a202c; --muted:#64748b; --mono:'JetBrains Mono',monospace;
+  --假日:#ef4444; --行政會議:#3b82f6; --教學活動:#10b981;
+  --招生相關:#f59e0b; --學生活動:#8b5cf6; --重要截止:#ec4899; --學期課程:#06b6d4; --其他:#6b7280;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Noto Sans TC',system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;}
+
+/* ── 頂列 ── */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;display:flex;align-items:center;gap:12px;height:56px;position:sticky;top:0;z-index:100;}
+.logo{font-size:16px;font-weight:700;color:#1e40af;flex:1;}
+.logo span{font-size:10px;font-weight:400;color:var(--muted);margin-left:6px;font-family:var(--mono);}
+.topbar-btns{display:flex;gap:8px;align-items:center;}
+.btn{padding:6px 14px;border-radius:7px;border:1.5px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;font-size:12px;font-family:inherit;display:flex;align-items:center;gap:5px;transition:all .15s;white-space:nowrap;}
+.btn:hover{border-color:#93c5fd;color:#1d4ed8;}
+.btn-primary{background:#1d4ed8;border-color:#1d4ed8;color:#fff;}
+.btn-primary:hover{background:#1e40af;border-color:#1e40af;color:#fff;}
+.btn-danger{background:#ef4444;border-color:#ef4444;color:#fff;}
+.btn-danger:hover{background:#dc2626;}
+.btn-sm{padding:4px 10px;font-size:11px;}
+.gs-dot{width:8px;height:8px;border-radius:50%;background:#34d399;flex-shrink:0;}
+.gs-dot.off{background:#94a3b8;}
+
+/* ── 設定面板 ── */
+.settings-panel{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 20px;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;}
+.field{display:flex;flex-direction:column;gap:4px;}
+.field label{font-size:10px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;}
+.field input,.field select{padding:7px 10px;border:1.5px solid var(--border);border-radius:7px;font-family:inherit;font-size:12px;color:var(--tx);background:var(--bg);outline:none;transition:border-color .15s;}
+.field input:focus,.field select:focus{border-color:#3b82f6;}
+.field input[type=text]{width:340px;}
+
+/* ── 主區 ── */
+.main{max-width:1280px;margin:0 auto;padding:20px;}
+.tabs{display:flex;gap:4px;margin-bottom:18px;border-bottom:1px solid var(--border);}
+.tab{padding:8px 18px;border:none;background:none;cursor:pointer;font-family:inherit;font-size:13px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s;}
+.tab.active{color:#1d4ed8;border-bottom-color:#1d4ed8;font-weight:500;}
+
+/* ── 月曆 ── */
+.cal-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.cal-nav{display:flex;align-items:center;gap:10px;}
+.cal-nav button{width:32px;height:32px;border-radius:7px;border:1.5px solid var(--border);background:var(--surface);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;}
+.cal-nav button:hover{border-color:#3b82f6;}
+.cal-title{font-size:18px;font-weight:700;font-family:var(--mono);}
+.cal-today-btn{padding:4px 12px;border-radius:20px;border:1.5px solid var(--border);background:none;cursor:pointer;font-size:11px;color:var(--muted);}
+.cal-today-btn:hover{border-color:#3b82f6;color:#1d4ed8;}
+
+.cal-grid{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.cal-wdays{display:grid;grid-template-columns:repeat(7,1fr);background:#f1f5f9;border-bottom:1px solid var(--border);}
+.cal-wd{text-align:center;padding:8px 0;font-size:10px;letter-spacing:2px;color:var(--muted);font-family:var(--mono);}
+.cal-wd:first-child{color:#ef4444;}
+.cal-wd:last-child{color:#3b82f6;}
+.cal-days{display:grid;grid-template-columns:repeat(7,1fr);}
+.cal-cell{min-height:100px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s;position:relative;}
+.cal-cell:nth-child(7n){border-right:none;}
+.cal-cell:hover{background:#f8fafc;}
+.cal-cell.other-month{opacity:.4;}
+.cal-cell.today{background:#eff6ff;}
+.cal-cell.selected{background:#dbeafe;}
+.day-num{font-size:12px;font-weight:600;margin-bottom:3px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-family:var(--mono);}
+.cal-cell.today .day-num{background:#1d4ed8;color:#fff;}
+.cal-cell:first-child .day-num,.cal-cell:nth-child(7n+1) .day-num{color:#ef4444;}
+.cal-cell:nth-child(7n) .day-num{color:#3b82f6;}
+
+/* ── 事件 pill ── */
+.ev-pill{font-size:9px;padding:2px 5px;border-radius:4px;margin-bottom:2px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;}
+.ev-more{font-size:9px;color:var(--muted);text-align:center;margin-top:1px;}
+
+/* ── 右側詳情 ── */
+.layout{display:grid;grid-template-columns:1fr 300px;gap:16px;}
+.detail-panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;height:fit-content;position:sticky;top:76px;}
+.detail-date{font-size:12px;color:var(--muted);margin-bottom:10px;font-family:var(--mono);}
+.detail-ev{padding:10px;border-radius:8px;margin-bottom:8px;border-left:4px solid;}
+.detail-ev-title{font-size:13px;font-weight:500;margin-bottom:3px;}
+.detail-ev-cat{font-size:10px;padding:1px 7px;border-radius:10px;color:#fff;display:inline-block;margin-bottom:4px;}
+.detail-ev-desc{font-size:11px;color:var(--muted);}
+.detail-empty{font-size:13px;color:var(--muted);text-align:center;padding:20px 0;}
+.detail-add-btn{width:100%;padding:8px;border-radius:8px;border:1.5px dashed var(--border);background:none;cursor:pointer;font-family:inherit;font-size:12px;color:var(--muted);margin-top:8px;transition:all .15s;}
+.detail-add-btn:hover{border-color:#3b82f6;color:#1d4ed8;}
+
+/* ── 事件列表 ── */
+.ev-list-item{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:flex-start;gap:12px;cursor:pointer;transition:box-shadow .15s;}
+.ev-list-item:hover{box-shadow:0 2px 8px rgba(0,0,0,.08);}
+.ev-list-bar{width:4px;border-radius:2px;flex-shrink:0;align-self:stretch;}
+.ev-list-date{font-size:11px;color:var(--muted);font-family:var(--mono);white-space:nowrap;}
+.ev-list-title{font-size:13px;font-weight:500;}
+.ev-list-desc{font-size:11px;color:var(--muted);margin-top:2px;}
+.ev-list-cat{font-size:9px;padding:1px 7px;border-radius:10px;color:#fff;margin-left:auto;flex-shrink:0;}
+.ev-del-btn{background:none;border:none;color:#cbd5e1;cursor:pointer;font-size:14px;padding:2px 4px;flex-shrink:0;}
+.ev-del-btn:hover{color:#ef4444;}
+
+/* ── 篩選 ── */
+.filter-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;align-items:center;}
+.filter-btn{padding:4px 12px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface);cursor:pointer;font-size:11px;color:var(--muted);font-family:inherit;transition:all .15s;}
+.filter-btn.active{color:#fff;border-color:transparent;}
+.search-box{flex:1;min-width:180px;padding:6px 12px;border:1.5px solid var(--border);border-radius:20px;font-family:inherit;font-size:12px;outline:none;}
+.search-box:focus{border-color:#3b82f6;}
+
+/* ── Modal ── */
+.modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;}
+.modal{background:var(--surface);border-radius:14px;padding:24px;width:100%;max-width:460px;box-shadow:0 20px 60px rgba(0,0,0,.2);animation:popIn .2s ease;}
+@keyframes popIn{from{transform:scale(.95);opacity:0}to{transform:scale(1);opacity:1}}
+.modal h2{font-size:16px;font-weight:700;margin-bottom:18px;}
+.form-group{margin-bottom:14px;}
+.form-group label{display:block;font-size:11px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;margin-bottom:5px;}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;color:var(--tx);background:var(--bg);outline:none;transition:border-color .15s;}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:#3b82f6;}
+.form-group textarea{resize:vertical;height:70px;}
+.modal-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:24px;right:24px;background:#1e293b;color:#e2e8f0;border-radius:10px;padding:12px 18px;font-size:13px;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.3);animation:slideUp .25s ease;}
+@keyframes slideUp{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+/* ── Stat bar ── */
+.stat-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 14px;font-size:11px;color:var(--muted);}
+.stat b{font-size:16px;font-weight:700;font-family:var(--mono);display:block;color:var(--tx);}
+
+/* ── Vue tag ── */
+.vue-tag{display:inline-block;background:#42b883;color:#fff;font-size:9px;padding:1px 6px;border-radius:3px;font-family:var(--mono);margin-left:4px;vertical-align:middle;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ══ file:// 警告橫幅 ══ -->
+  <div v-if="isFileProcotol" style="background:#fef3c7;border-bottom:2px solid #f59e0b;padding:10px 20px;font-size:13px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+    <span style="font-size:18px">⚠️</span>
+    <span><b>目前以 file:// 方式開啟，Google Sheets 連線功能無法使用。</b>
+    請改用本機伺服器開啟：</span>
+    <code style="background:#fff;border:1px solid #f59e0b;border-radius:5px;padding:2px 8px;font-size:12px">python3 -m http.server 8080</code>
+    <span>→ 開啟</span>
+    <code style="background:#fff;border:1px solid #f59e0b;border-radius:5px;padding:2px 8px;font-size:12px">http://localhost:8080/ical-calendar-app.html</code>
+    <span style="color:#92400e;font-size:11px">（iCal 匯入/匯出與本機儲存仍可正常使用）</span>
+  </div>
+
+  <!-- ══ 頂列 ══ -->
+  <div class="topbar">
+    <div class="logo">
+      📅 iCal 行事曆系統 <span>Vue 3 Composition API</span>
+      <span class="vue-tag">Vue 3</span>
+    </div>
+    <div class="topbar-btns">
+      <!-- Google Sheets 狀態（非 file:// 才顯示）-->
+      <template v-if="!isFileProcotol">
+        <span class="btn" style="cursor:default">
+          <span class="gs-dot" :class="gsConnected?'':'off'"></span>
+          {{ gsConnected ? 'Google Sheets 已連接' : 'Google Sheets 未連接' }}
+        </span>
+      </template>
+      <template v-else>
+        <span class="btn" style="cursor:default;opacity:.5" title="file:// 模式下無法使用">
+          <span class="gs-dot off"></span>Google Sheets（需本機伺服器）
+        </span>
+      </template>
+      <!-- 匯入 -->
+      <label class="btn">
+        📂 匯入 iCal
+        <input type="file" accept=".ics" style="display:none" @change="importICS">
+      </label>
+      <!-- 匯出 -->
+      <button class="btn" @click="exportICS">⬇ 匯出 iCal</button>
+      <!-- 新增 -->
+      <button class="btn btn-primary" @click="openAddModal()">＋ 新增事件</button>
+    </div>
+  </div>
+
+  <!-- ══ Google Sheets 設定列（非 file:// 才顯示）══ -->
+  <div class="settings-panel" v-if="!isFileProcotol">
+    <div class="field">
+      <label>Google Apps Script URL（作為後端 API）</label>
+      <input type="text" v-model="gsUrl" placeholder="https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec" @change="testGsConnection">
+    </div>
+    <button class="btn" @click="testGsConnection">🔗 測試連線</button>
+    <button class="btn" @click="syncFromGS" :disabled="!gsConnected">☁ 從雲端同步</button>
+    <button class="btn btn-primary" @click="pushToGS" :disabled="!gsConnected">⬆ 推送至雲端</button>
+  </div>
+
+  <!-- ══ 主區 ══ -->
+  <div class="main">
+    <!-- 統計列 -->
+    <div class="stat-bar">
+      <div class="stat"><b>{{ events.length }}</b>事件總數</div>
+      <div class="stat" v-for="(count, cat) in catCounts" :key="cat"
+        :style="{borderLeftColor: catColor(cat), borderLeftWidth:'3px'}">
+        <b :style="{color: catColor(cat)}">{{ count }}</b>{{ cat }}
+      </div>
+    </div>
+
+    <!-- 標籤 -->
+    <div class="tabs">
+      <button class="tab" :class="{active:tab==='cal'}"  @click="tab='cal'">📅 月曆視圖</button>
+      <button class="tab" :class="{active:tab==='list'}" @click="tab='list'">📋 事件列表</button>
+    </div>
+
+    <!-- ══ 月曆視圖 ══ -->
+    <div v-if="tab==='cal'" class="layout">
+      <div>
+        <div class="cal-hdr">
+          <div class="cal-nav">
+            <button @click="prevMonth">‹</button>
+            <span class="cal-title">{{ calYear }}.{{ String(calMonth+1).padStart(2,'0') }}</span>
+            <button @click="nextMonth">›</button>
+          </div>
+          <button class="cal-today-btn" @click="goToday">今天</button>
+        </div>
+        <div class="cal-grid">
+          <div class="cal-wdays">
+            <div class="cal-wd" v-for="d in ['日','一','二','三','四','五','六']" :key="d">{{ d }}</div>
+          </div>
+          <div class="cal-days">
+            <div v-for="cell in calCells" :key="cell.key"
+              class="cal-cell"
+              :class="{
+                'other-month': !cell.cur,
+                'today': cell.isToday,
+                'selected': cell.date === selectedDate
+              }"
+              @click="selectedDate = cell.date">
+              <div class="day-num">{{ cell.day }}</div>
+              <template v-for="(ev, i) in getEventsForDate(cell.date)" :key="ev.uid">
+                <div v-if="i < 3" class="ev-pill"
+                  :style="{background: catColor(ev.category)}"
+                  :title="ev.title"
+                  @click.stop="selectedDate=cell.date">
+                  {{ ev.title.replace(/^【.*?】/,'') }}
+                </div>
+              </template>
+              <div class="ev-more" v-if="getEventsForDate(cell.date).length > 3">
+                +{{ getEventsForDate(cell.date).length - 3 }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右側詳情 -->
+      <div class="detail-panel">
+        <div class="detail-date">📅 {{ selectedDate || '點選日期查看事件' }} {{ selectedDow }}</div>
+        <div v-if="!selectedDate || selectedDateEvents.length === 0" class="detail-empty">
+          {{ selectedDate ? '這天沒有事件' : '請點選左方日期' }}
+        </div>
+        <div v-for="ev in selectedDateEvents" :key="ev.uid"
+          class="detail-ev"
+          :style="{borderLeftColor: catColor(ev.category), background: catColor(ev.category)+'12'}">
+          <div class="detail-ev-title">{{ ev.title.replace(/^【.*?】/,'') }}</div>
+          <span class="detail-ev-cat" :style="{background: catColor(ev.category)}">{{ ev.category }}</span>
+          <div class="detail-ev-desc" v-if="ev.description">{{ ev.description }}</div>
+        </div>
+        <button class="detail-add-btn" v-if="selectedDate" @click="openAddModal(selectedDate)">
+          ＋ 在此日期新增事件
+        </button>
+      </div>
+    </div>
+
+    <!-- ══ 事件列表 ══ -->
+    <div v-if="tab==='list'">
+      <div class="filter-row">
+        <button class="filter-btn" :class="{active:filterCat==='全部'}"
+          :style="filterCat==='全部'?{background:'#1d4ed8'}:{}"
+          @click="filterCat='全部'">全部（{{ events.length }}）</button>
+        <button v-for="(count,cat) in catCounts" :key="cat"
+          class="filter-btn"
+          :class="{active:filterCat===cat}"
+          :style="filterCat===cat?{background:catColor(cat)}:{}"
+          @click="filterCat = filterCat===cat ? '全部' : cat">
+          {{ cat }}（{{ count }}）
+        </button>
+        <input class="search-box" v-model="searchQ" placeholder="搜尋事件名稱或備註...">
+      </div>
+
+      <div v-if="filteredEvents.length === 0" style="text-align:center;padding:40px;color:var(--muted)">
+        沒有符合條件的事件
+      </div>
+      <div v-for="ev in filteredEvents" :key="ev.uid" class="ev-list-item" @click="goToEvent(ev)">
+        <div class="ev-list-bar" :style="{background: catColor(ev.category)}"></div>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px">
+            <div class="ev-list-title">{{ ev.title.replace(/^【.*?】/,'') }}</div>
+            <span class="ev-list-cat" :style="{background: catColor(ev.category)}">{{ ev.category }}</span>
+          </div>
+          <div class="ev-list-date">{{ ev.dtstart }}</div>
+          <div class="ev-list-desc" v-if="ev.description">{{ ev.description }}</div>
+        </div>
+        <button class="ev-del-btn" @click.stop="deleteEvent(ev.uid)" title="刪除">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 新增事件 Modal ══ -->
+  <div class="modal-mask" v-if="showModal" @click.self="showModal=false">
+    <div class="modal">
+      <h2>{{ editMode ? '編輯事件' : '新增事件' }}</h2>
+      <div class="form-group">
+        <label>日期</label>
+        <input type="date" v-model="form.date">
+      </div>
+      <div class="form-group">
+        <label>事件名稱</label>
+        <input type="text" v-model="form.title" placeholder="例：期中考、校外教學">
+      </div>
+      <div class="form-group">
+        <label>類別</label>
+        <select v-model="form.category">
+          <option v-for="cat in categories" :key="cat">{{ cat }}</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>備註（選填）</label>
+        <textarea v-model="form.description" placeholder="詳細說明..."></textarea>
+      </div>
+      <div class="modal-btns">
+        <button class="btn" @click="showModal=false">取消</button>
+        <button class="btn btn-primary" @click="saveEvent">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" v-if="toast" key="toast">{{ toast }}</div>
+
+</div>
+
+<script>
+const { createApp, ref, computed, onMounted, watch } = Vue;
+
+/* ══ 類別顏色映射 ══ */
+const CAT_COLORS = {
+  假日:'#ef4444', 行政會議:'#3b82f6', 教學活動:'#10b981',
+  招生相關:'#f59e0b', 學生活動:'#8b5cf6', 重要截止:'#ec4899',
+  學期課程:'#06b6d4', 其他:'#6b7280',
+};
+const CATEGORIES = Object.keys(CAT_COLORS);
+
+/* ══════════════════════════════
+   iCal 解析器
+══════════════════════════════ */
+function parseICS(text) {
+  const events = [];
+  const vevents = text.split('BEGIN:VEVENT').slice(1);
+
+  for (const block of vevents) {
+    const lines = block
+      .replace(/\r\n\s/g, '') // unfold
+      .replace(/\n\s/g, '')
+      .split(/\r?\n/)
+      .filter(Boolean);
+
+    const get = (key) => {
+      const line = lines.find(l => l.startsWith(key + ':') || l.startsWith(key + ';'));
+      if (!line) return '';
+      return line.replace(/^[^:]+:/, '').trim();
+    };
+
+    const dtstart = get('DTSTART').replace(/[T\-]/g,'').slice(0,8);
+    const dtend   = get('DTEND').replace(/[T\-]/g,'').slice(0,8);
+    const uid     = get('UID') || ('ev-' + Math.random().toString(36).slice(2));
+    const summary = get('SUMMARY');
+    const cats    = get('CATEGORIES') || '其他';
+    const desc    = get('DESCRIPTION');
+
+    if (!dtstart || !summary) continue;
+
+    // 格式化日期
+    const y = dtstart.slice(0,4), m = dtstart.slice(4,6), d = dtstart.slice(6,8);
+    const dateStr = `${y}-${m}-${d}`;
+
+    events.push({
+      uid,
+      title:       summary,
+      category:    cats,
+      dtstart:     dateStr,
+      dtend:       dtend ? `${dtend.slice(0,4)}-${dtend.slice(4,6)}-${dtend.slice(6,8)}` : dateStr,
+      description: desc,
+    });
+  }
+  return events;
+}
+
+/* ══════════════════════════════
+   iCal 產生器
+══════════════════════════════ */
+function generateICS(events) {
+  const ts = new Date().toISOString().replace(/[-:.]/g,'').slice(0,15) + 'Z';
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//校園行事曆//ZH',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'X-WR-CALNAME:校園行事曆',
+    'X-WR-TIMEZONE:Asia/Taipei',
+  ];
+
+  for (const ev of events) {
+    const dtstart = ev.dtstart.replace(/-/g,'');
+    const nextDay = new Date(ev.dtstart);
+    nextDay.setDate(nextDay.getDate() + 1);
+    const dtend = nextDay.toISOString().slice(0,10).replace(/-/g,'');
+
+    lines.push('BEGIN:VEVENT');
+    lines.push(`DTSTART;VALUE=DATE:${dtstart}`);
+    lines.push(`DTEND;VALUE=DATE:${dtend}`);
+    lines.push(`DTSTAMP:${ts}`);
+    lines.push(`UID:${ev.uid}`);
+    lines.push(`SUMMARY:【${ev.category}】${ev.title.replace(/^【.*?】/,'')}`);
+    lines.push(`CATEGORIES:${ev.category}`);
+    if (ev.description) lines.push(`DESCRIPTION:${ev.description.replace(/\n/g,'\\n')}`);
+    lines.push('END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
+}
+
+/* ══════════════════════════════
+   月曆工具
+══════════════════════════════ */
+function fmtDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function buildCalCells(year, month) {
+  const first = new Date(year, month, 1);
+  const last  = new Date(year, month+1, 0);
+  const today = fmtDate(new Date());
+  const cells = [];
+
+  for (let i = 0; i < first.getDay(); i++) {
+    const d = new Date(year, month, 1 - first.getDay() + i);
+    cells.push({ key:`p${i}`, date:fmtDate(d), day:d.getDate(), cur:false, isToday:false });
+  }
+  for (let d = 1; d <= last.getDate(); d++) {
+    const dt = new Date(year, month, d);
+    const ds = fmtDate(dt);
+    cells.push({ key:ds, date:ds, day:d, cur:true, isToday:ds===today });
+  }
+  const rem = 42 - cells.length;
+  for (let i = 1; i <= rem; i++) {
+    const d = new Date(year, month+1, i);
+    cells.push({ key:`n${i}`, date:fmtDate(d), day:d.getDate(), cur:false, isToday:false });
+  }
+  return cells;
+}
+
+/* ══════════════════════════════
+   Vue App
+══════════════════════════════ */
+createApp({
+  setup() {
+    const isFileProcotol = location.protocol === 'file:';
+
+    /* ── State ── */
+    const events      = ref([]);
+    const tab         = ref('cal');
+    const calYear     = ref(new Date().getFullYear());
+    const calMonth    = ref(new Date().getMonth());
+    const selectedDate= ref('');
+    const filterCat   = ref('全部');
+    const searchQ     = ref('');
+    const showModal   = ref(false);
+    const editMode    = ref(false);
+    const toast       = ref('');
+    const gsUrl       = ref(localStorage.getItem('gsUrl') || '');
+    const gsConnected = ref(false);
+    const categories  = CATEGORIES;
+
+    const form = ref({ date:'', title:'', category:'教學活動', description:'' });
+
+    /* ── iCal 匯入 ── */
+    function importICS(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const parsed = parseICS(ev.target.result);
+        // 合併（不重複 uid）
+        const existing = new Set(events.value.map(e=>e.uid));
+        const newEvs = parsed.filter(e => !existing.has(e.uid));
+        events.value = [...events.value, ...newEvs].sort((a,b)=>a.dtstart.localeCompare(b.dtstart));
+        saveLocal();
+        showToast(`✅ 匯入 ${parsed.length} 筆事件（新增 ${newEvs.length} 筆）`);
+        // 跳到第一個事件的月份
+        if (parsed.length) {
+          const d = new Date(parsed[0].dtstart);
+          calYear.value  = d.getFullYear();
+          calMonth.value = d.getMonth();
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    /* ── iCal 匯出 ── */
+    function exportICS() {
+      const content = generateICS(events.value);
+      const blob = new Blob([content], { type:'text/calendar;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `calendar-events-${fmtDate(new Date())}.ics`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast(`✅ 匯出 ${events.value.length} 筆事件`);
+    }
+
+    /* ── 事件 CRUD ── */
+    function openAddModal(date='') {
+      editMode.value = false;
+      form.value = {
+        date: date || fmtDate(new Date()),
+        title:'', category:'教學活動', description:''
+      };
+      showModal.value = true;
+    }
+
+    function saveEvent() {
+      if (!form.value.title || !form.value.date) return;
+      const uid = 'user-' + Date.now();
+      const ev = {
+        uid,
+        title:       form.value.title,
+        category:    form.value.category,
+        dtstart:     form.value.date,
+        dtend:       form.value.date,
+        description: form.value.description,
+      };
+      events.value = [...events.value, ev].sort((a,b)=>a.dtstart.localeCompare(b.dtstart));
+      saveLocal();
+      showModal.value = false;
+      showToast('✅ 事件已新增');
+      // 若 GS 已連接，自動推送
+      if (gsConnected.value) pushSingleToGS(ev);
+    }
+
+    function deleteEvent(uid) {
+      events.value = events.value.filter(e => e.uid !== uid);
+      saveLocal();
+      showToast('🗑 事件已刪除');
+    }
+
+    /* ── Google Sheets 整合（JSONP + no-cors 解決 file:// CORS 問題）── */
+    watch(gsUrl, v => localStorage.setItem('gsUrl', v));
+
+    // JSONP 工具函式（繞過 file:// origin CORS 限制）
+    function jsonpGet(url) {
+      return new Promise((resolve, reject) => {
+        const cbName = '_gs_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+        const timeout = setTimeout(() => {
+          reject(new Error('連線逾時（10秒）'));
+          delete window[cbName];
+          if (s.parentNode) s.parentNode.removeChild(s);
+        }, 10000);
+
+        window[cbName] = (data) => {
+          clearTimeout(timeout);
+          resolve(data);
+          delete window[cbName];
+          if (s.parentNode) s.parentNode.removeChild(s);
+        };
+
+        const s = document.createElement('script');
+        const sep = url.includes('?') ? '&' : '?';
+        s.src = `${url}${sep}callback=${cbName}`;
+        s.onerror = () => {
+          clearTimeout(timeout);
+          reject(new Error('Script 載入失敗，請確認 URL 是否正確'));
+          delete window[cbName];
+        };
+        document.head.appendChild(s);
+      });
+    }
+
+    // no-cors POST（僅發送，無法讀回傳值）
+    async function nocorsPost(url, payload) {
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',           // ← 允許跨域但回傳為 opaque
+        headers: { 'Content-Type': 'text/plain' }, // ← 只能用 simple headers
+        body: JSON.stringify(payload),
+      });
+    }
+
+    async function testGsConnection() {
+      if (!gsUrl.value) { gsConnected.value = false; return; }
+      showToast('⏳ 測試連線中...');
+      try {
+        const data = await jsonpGet(gsUrl.value + '?action=ping');
+        gsConnected.value = data.status === 'ok';
+        showToast(gsConnected.value ? '✅ Google Sheets 連線成功！' : '❌ 回傳格式錯誤');
+      } catch(e) {
+        gsConnected.value = false;
+        showToast('❌ ' + e.message);
+      }
+    }
+
+    /* ── 日期格式正規化（修正 Google Sheets 回傳格式問題）──
+       Google Sheets getValues() 可能回傳：
+       - Date 物件（序列化後 "2026-08-01T00:00:00.000Z"）
+       - 數字（Excel 序列日期，如 46075）
+       - "2026-08-01" 字串（理想格式）
+       - "20260801" 字串（iCal 格式）
+    ── */
+    function normalizeDate(val) {
+      if (!val) return '';
+      const s = String(val).trim();
+
+      // ISO 格式 "2026-08-01T..." → 取前 10 碼
+      if (/^\d{4}-\d{2}-\d{2}T/.test(s)) return s.slice(0, 10);
+
+      // 已是 YYYY-MM-DD
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+
+      // YYYYMMDD（iCal 格式）
+      if (/^\d{8}$/.test(s)) return `${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`;
+
+      // Excel / Sheets 序列數字（距 1899-12-30 的天數）
+      const n = Number(s);
+      if (!isNaN(n) && n > 40000 && n < 60000) {
+        const d = new Date((n - 25569) * 86400 * 1000);
+        return fmtDate(d);
+      }
+
+      // 其他嘗試用 Date 解析
+      try {
+        const d = new Date(val);
+        if (!isNaN(d.getTime())) return fmtDate(d);
+      } catch {}
+
+      return s;
+    }
+
+    // 正規化單一事件物件（確保欄位完整、日期格式正確）
+    function normalizeEvent(ev) {
+      const dtstart = normalizeDate(ev.dtstart || ev.DTSTART || ev['dtstart'] || '');
+      const dtend   = normalizeDate(ev.dtend   || ev.DTEND   || dtstart);
+      return {
+        uid:         String(ev.uid   || ev.UID   || 'gs-' + Math.random().toString(36).slice(2)),
+        title:       String(ev.title || ev.SUMMARY || ev.summary || '').trim(),
+        category:    String(ev.category || ev.CATEGORIES || ev.categories || '其他').trim(),
+        dtstart,
+        dtend,
+        description: String(ev.description || ev.DESCRIPTION || '').trim(),
+      };
+    }
+
+    async function syncFromGS() {
+      if (!gsUrl.value) return;
+      showToast('⏳ 從 Google Sheets 同步中...');
+      try {
+        const data = await jsonpGet(gsUrl.value + '?action=get');
+        if (data.events && Array.isArray(data.events)) {
+          // ← 關鍵修正：正規化每筆事件的日期與欄位
+          const normalized = data.events
+            .map(normalizeEvent)
+            .filter(ev => ev.dtstart);   // 排除日期無效的資料
+
+          const gsUids = new Set(normalized.map(e => e.uid));
+          const localOnly = events.value.filter(e => !gsUids.has(e.uid));
+
+          events.value = [...normalized, ...localOnly]
+            .sort((a, b) => a.dtstart.localeCompare(b.dtstart));
+
+          saveLocal();
+
+          // 跳到第一筆事件的月份
+          if (normalized.length) {
+            const d = new Date(normalized[0].dtstart);
+            calYear.value  = d.getFullYear();
+            calMonth.value = d.getMonth();
+          }
+
+          showToast(`✅ 已同步 ${normalized.length} 筆（+${localOnly.length} 純本地）`);
+        } else {
+          showToast('⚠️ GS 回傳格式異常：' + JSON.stringify(data).slice(0,80));
+        }
+      } catch(e) {
+        showToast('❌ 同步失敗：' + e.message);
+      }
+    }
+
+    async function pushToGS() {
+      if (!gsUrl.value) return;
+      showToast('⏳ 推送中（no-cors 模式）...');
+      try {
+        await nocorsPost(gsUrl.value, { action:'setAll', events: events.value });
+        showToast(`✅ 已推送 ${events.value.length} 筆（no-cors：無回應確認，請至 GS 確認）`);
+      } catch(e) {
+        showToast('❌ 推送失敗：' + e.message);
+      }
+    }
+
+    async function pushSingleToGS(ev) {
+      if (!gsUrl.value || !gsConnected.value) return;
+      try {
+        await nocorsPost(gsUrl.value, { action:'add', event: ev });
+      } catch {}
+    }
+
+    /* ── 本地儲存 ── */
+    function saveLocal() {
+      localStorage.setItem('calendarEvents', JSON.stringify(events.value));
+    }
+    function loadLocal() {
+      const saved = localStorage.getItem('calendarEvents');
+      if (saved) events.value = JSON.parse(saved);
+    }
+
+    /* ── 月曆計算 ── */
+    const calCells = computed(() => buildCalCells(calYear.value, calMonth.value));
+
+    function getEventsForDate(date) {
+      return events.value.filter(e => e.dtstart === date);
+    }
+
+    const selectedDateEvents = computed(() =>
+      selectedDate.value ? getEventsForDate(selectedDate.value) : []
+    );
+    const selectedDow = computed(() => {
+      if (!selectedDate.value) return '';
+      return '（' + ['日','一','二','三','四','五','六'][new Date(selectedDate.value).getDay()] + '）';
+    });
+
+    function prevMonth() {
+      if (calMonth.value === 0) { calYear.value--; calMonth.value = 11; }
+      else calMonth.value--;
+    }
+    function nextMonth() {
+      if (calMonth.value === 11) { calYear.value++; calMonth.value = 0; }
+      else calMonth.value++;
+    }
+    function goToday() {
+      const now = new Date();
+      calYear.value = now.getFullYear();
+      calMonth.value = now.getMonth();
+      selectedDate.value = fmtDate(now);
+    }
+    function goToEvent(ev) {
+      tab.value = 'cal';
+      const d = new Date(ev.dtstart);
+      calYear.value = d.getFullYear();
+      calMonth.value = d.getMonth();
+      selectedDate.value = ev.dtstart;
+    }
+
+    /* ── 篩選 ── */
+    const filteredEvents = computed(() => {
+      return events.value.filter(ev => {
+        const catOk = filterCat.value === '全部' || ev.category === filterCat.value;
+        const q = searchQ.value.toLowerCase();
+        const searchOk = !q || ev.title.toLowerCase().includes(q) || (ev.description||'').toLowerCase().includes(q);
+        return catOk && searchOk;
+      });
+    });
+
+    const catCounts = computed(() => {
+      const counts = {};
+      for (const ev of events.value) {
+        counts[ev.category] = (counts[ev.category] || 0) + 1;
+      }
+      return counts;
+    });
+
+    /* ── 工具 ── */
+    function catColor(cat) { return CAT_COLORS[cat] || CAT_COLORS['其他']; }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toast.value = msg;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.value = '', 3000);
+    }
+
+    onMounted(() => {
+      loadLocal();
+      if (gsUrl.value) testGsConnection();
+    });
+
+    return {
+      isFileProcotol,
+      events, tab, calYear, calMonth, selectedDate, filterCat, searchQ,
+      showModal, editMode, form, toast, gsUrl, gsConnected, categories,
+      calCells, selectedDateEvents, selectedDow, filteredEvents, catCounts,
+      importICS, exportICS, openAddModal, saveEvent, deleteEvent,
+      testGsConnection, syncFromGS, pushToGS,
+      prevMonth, nextMonth, goToday, goToEvent,
+      getEventsForDate, catColor,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
